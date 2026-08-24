@@ -112,4 +112,5 @@ potrebe ovog rada.
 ## Primjeri rada sustava
 
 Igra 1 - Labirint:https://youtube.com/shorts/Liyeo56Gmxk?feature=share
+
 Igra 2 - Streljana/Shooting Range:https://youtube.com/shorts/oBdtq7H3BV8?feature=share
