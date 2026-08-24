@@ -108,3 +108,8 @@ savijenima tri sekunde, nakon čega se prsti isprave.
 ESP-IDF v6.0.1 s operacijskim sustavom FreeRTOS te STM32CubeIDE sa
 STM32CubeMX i bibliotekom HAL. Upravljački program za ILI9488 pisan je za
 potrebe ovog rada.
+
+## Primjeri rada sustava
+
+Igra 1 - Labirint:https://youtube.com/shorts/Liyeo56Gmxk?feature=share
+Igra 2 - Streljana/Shooting Range:https://youtube.com/shorts/oBdtq7H3BV8?feature=share
