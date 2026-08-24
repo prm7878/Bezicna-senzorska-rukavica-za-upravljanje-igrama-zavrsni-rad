@@ -1,0 +1,24 @@
+# ---- ESP-IDF ----
+build/
+sdkconfig.old
+sdkconfig.ci
+dependencies.lock
+managed_components/
+
+# ---- STM32CubeIDE ----
+Debug/
+Release/
+.settings/
+*.launch
+
+# ---- serijski logovi mjerenja ----
+log.*.txt
+
+# ---- razno ----
+*.bak
+*.o
+*.elf
+*.bin
+*.map
+.DS_Store
+Thumbs.db
