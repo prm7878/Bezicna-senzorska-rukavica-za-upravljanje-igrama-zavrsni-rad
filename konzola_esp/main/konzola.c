@@ -11,6 +11,7 @@
 #include "esp_log.h"
 #include "driver/uart.h"
 #include "esp_timer.h"
+#include <math.h>
 
 static const char *TAG = "KONZOLA";
 
@@ -24,6 +25,7 @@ static const char *TAG = "KONZOLA";
 
 #define FLEX_DELTA        90    // odstupanje od baseline 
 #define FLEX_OTPUST       54    // odstupanje za OTPUSTANJE (histereza, 60% od DELTA)
+#define FLEX_ALFA         0.005f // polagana prilagodba baselinea (konstanta ~20 s)
 #define KALIB_UZORAKA     10    // uzoraka za baseline (10 x 100 ms = 1 s)
 #define REKALIB_MS        3000  // oba prsta savijena ovoliko dugo je rekalibracija
 #define REKALIB_PAUZA_MS  1000  // vrijeme da korisnik ispruzi prste
@@ -65,7 +67,7 @@ static int flex1_bio = 0;
 static int flex2_bio = 0;
 
 // stanje kalibracije
-static int base1 = 0, base2 = 0;
+static float base1 = 0.0f, base2 = 0.0f;
 static int kalibriran = 0;
 static int kal_preostalo = KALIB_UZORAKA;
 static long kal_zbroj1 = 0, kal_zbroj2 = 0;
@@ -129,13 +131,28 @@ static void posalji_igra(int dx, int dy, int fire, int back) {
 }
 
 // jednom aktivan prst ostaje aktivan dok ne padne ispod nizeg praga
-static int flex_aktivan(int vrijednost, int baseline, int bio_aktivan)
+static int flex_aktivan(int vrijednost, float baseline, int bio_aktivan)
 {
-    int odstupanje = abs(vrijednost - baseline);
+    float odstupanje = fabsf((float)vrijednost - baseline);
     if (bio_aktivan) {
         return odstupanje > FLEX_OTPUST;
     }
     return odstupanje > FLEX_DELTA;
+}
+
+// polagano povlacenje baselinea prema trenutnom ocitanju dok je prst ispruzen
+// zamrznuto dok je gesta aktivna, pa savijanje ne moze povuci baseline za sobom
+// alfa 0.005 pri uzorkovanju od 100 ms daje vremensku konstantu od oko 20 s
+static void prilagodi_baseline(float *baseline, int vrijednost, int aktivan)
+{
+    if (aktivan) {
+        return;
+    }
+    float odstupanje = fabsf((float)vrijednost - *baseline);
+    if (odstupanje >= FLEX_OTPUST) {
+        return;
+    }
+    *baseline += FLEX_ALFA * ((float)vrijednost - *baseline);
 }
 
 // skupljanje uzoraka za novu referentnu vrijednost
@@ -196,11 +213,11 @@ static void on_data_recv(const esp_now_recv_info_t *recv_info, const uint8_t *da
         kal_zbroj2 += d->flex2;
         kal_preostalo--;
         if (kal_preostalo == 0) {
-            base1 = (int)(kal_zbroj1 / KALIB_UZORAKA);
-            base2 = (int)(kal_zbroj2 / KALIB_UZORAKA);
+            base1 = (float)kal_zbroj1 / KALIB_UZORAKA;
+            base2 = (float)kal_zbroj2 / KALIB_UZORAKA;
             kalibriran = 1;
             ESP_LOGW(TAG, "KALIBRIRANO: base1=%d base2=%d | okidanje na odstupanje > %d",
-                     base1, base2, FLEX_DELTA);
+                     (int)base1, (int)base2, FLEX_DELTA);
         }
         return;
     }
@@ -211,6 +228,12 @@ static void on_data_recv(const esp_now_recv_info_t *recv_info, const uint8_t *da
     // savijen prst 
     int flex1_sad = flex_aktivan(d->flex1, base1, flex1_bio);
     int flex2_sad = flex_aktivan(d->flex2, base2, flex2_bio);
+
+    // polagana prilagodba vrijednosti mirovanja
+    // senzor se u rukavici tijekom nosenja pomakne, pa bi fiksni baseline
+    // s vremenom odstupio vise od praga otpustanja i detekcija bi ostala zaglavljena
+    prilagodi_baseline(&base1, d->flex1, flex1_sad);
+    prilagodi_baseline(&base2, d->flex2, flex2_sad);
 
     // rekalibracija
     if (flex1_sad && flex2_sad) {
@@ -239,7 +262,8 @@ static void on_data_recv(const esp_now_recv_info_t *recv_info, const uint8_t *da
         if (flex1_sad && !flex1_bio) {
             st_select++;
             ESP_LOGI(TAG, "AKCIJA #%lu: SELECT (flex1=%d base=%d odstupanje=%d)",
-                     (unsigned long)st_select, d->flex1, base1, abs(d->flex1 - base1));
+                     (unsigned long)st_select, d->flex1, (int)base1,
+                     (int)fabsf((float)d->flex1 - base1));
             posalji_komandu('2');
             stanje = K_IGRA;             // usli smo u igru
         }
@@ -261,12 +285,14 @@ static void on_data_recv(const esp_now_recv_info_t *recv_info, const uint8_t *da
         if (fire) {
             st_hitac++;
             ESP_LOGI(TAG, "AKCIJA #%lu: HITAC (flex1=%d base=%d odstupanje=%d)",
-                     (unsigned long)st_hitac, d->flex1, base1, abs(d->flex1 - base1));
+                     (unsigned long)st_hitac, d->flex1, (int)base1,
+                     (int)fabsf((float)d->flex1 - base1));
         }
         if (back) {
             st_nazad++;
             ESP_LOGI(TAG, "AKCIJA #%lu: NAZAD (flex2=%d base=%d odstupanje=%d)",
-                     (unsigned long)st_nazad, d->flex2, base2, abs(d->flex2 - base2));
+                     (unsigned long)st_nazad, d->flex2, (int)base2,
+                     (int)fabsf((float)d->flex2 - base2));
         }
 
         if (back) {
@@ -328,7 +354,7 @@ static void stats_task(void *arg)
 
         if (kalibriran) {
             ESP_LOGW(TAG, "STAT FLEX    : base1=%d base2=%d delta=%d | select=%lu hitac=%lu nazad=%lu",
-                     base1, base2, FLEX_DELTA,
+                     (int)base1, (int)base2, FLEX_DELTA,
                      (unsigned long)st_select, (unsigned long)st_hitac, (unsigned long)st_nazad);
         }
     }
