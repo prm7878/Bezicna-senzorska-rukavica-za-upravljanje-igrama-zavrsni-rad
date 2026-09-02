@@ -108,3 +108,29 @@ savijenima tri sekunde, nakon čega se prsti isprave.
 ESP-IDF v6.0.1 s operacijskim sustavom FreeRTOS te STM32CubeIDE sa
 STM32CubeMX i bibliotekom HAL. Upravljački program za ILI9488 pisan je za
 potrebe ovog rada.
+
+## Upravljački program zaslona
+
+Datoteke `stm32-konzola/Core/Src/ili9488.c` i `Core/Inc/ili9488.h` nisu pisane
+za potrebe ovog rada. Preuzete su iz otvorenog projekta TFT_ILI9488 autora
+Timofeja Grigorjeva (https://github.com/timagr615/TFT_ILI9488), objavljenog pod
+licencijom MIT, i zadržavaju izvorno zaglavlje s podatkom o autoru.
+
+Za potrebe ovog rada program je izmijenjen na četiri načina:
+
+- svi prijenosi prema zaslonu prebačeni su s blokirajućeg slanja na prijenos
+  izravnim pristupom memoriji, uz zastavicu koju postavlja povratna funkcija
+- iz petlje ispune pravokutnika uklonjen je dijagnostički ispis koji se izvodio
+  pri svakom prijenosu
+- iscrtavanje znaka napisano je iznova tako da se cijeli znak složi u
+  međuspremnik i pošalje jednim prijenosom, umjesto crtanja točku po točku;
+  pritom je ispravljeno i odsijecanje ruba za vodoravnu orijentaciju
+- dodane su operacije za obris i ispunu kruga, potrebne za mete u streljani
+
+Sve ostalo u repozitoriju pisano je za potrebe ovog rada.
+
+## Primjeri rada sustava
+
+Igra 1 - Labirint:https://youtube.com/shorts/Liyeo56Gmxk?feature=share
+
+Igra 2 - Streljana/Shooting Range:https://youtube.com/shorts/oBdtq7H3BV8?feature=share
